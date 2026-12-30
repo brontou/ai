@@ -1,0 +1,26 @@
+# Dependencies & build artifacts
+node_modules
+.next
+out
+coverage
+
+# Git & local workspace metadata
+.git
+.gitignore
+.aistudio
+.playwright-cli
+skills
+AGENTS.md
+*.log
+*.zip
+
+# Secrets & live user data (never bake into Docker image!)
+.env
+.env.*
+!.env.example
+db/*
+backup-db
+storage/*
+
+# Unused uploaded chat screenshots
+public/assets/aistudio

@@ -1,0 +1,35 @@
+services:
+  studio:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: studio-app
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      HOSTNAME: "0.0.0.0"
+      PORT: "3000"
+      DATABASE_URL: "file:/app/db/custom.db"
+      STORAGE_ROOT: "/app/storage"
+      PYTHON_BIN: "python3"
+    volumes:
+      # Persistent SQLite database (admin password, clients, OAuth tokens, clips)
+      - studio_db:/app/db
+      # Persistent media uploads & rendered 9:16 Shorts
+      - studio_storage:/app/storage
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/"]
+      interval: 30s
+      timeout: 5s
+      start_period: 25s
+      retries: 3
+
+volumes:
+  studio_db:
+    driver: local
+  studio_storage:
+    driver: local

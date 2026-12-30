@@ -1,0 +1,6 @@
+{
+  "name": "GTA 6 Vibes AI Studio",
+  "description": "AI-powered GTA 6 gameplay to YouTube Shorts automation studio with FFmpeg processing, highlight detection, and 9:16 vertical export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

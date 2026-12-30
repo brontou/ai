@@ -1,0 +1,428 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ─── GTA 6 Vibes AI Studio ────────────────────────────────────────────────
+
+model Video {
+  id          String   @id @default(cuid())
+  filename    String
+  path        String
+  sha256      String   @unique
+  sourceUrl   String? // YouTube or other remote source when imported via URL
+  durationSec Float    @default(0)
+  width       Int      @default(0)
+  height      Int      @default(0)
+  fps         Float    @default(0)
+  sizeMb      Float    @default(0)
+  // imported | processing | analyzed | failed
+  status      String   @default("imported")
+  createdAt   DateTime @default(now())
+
+  // ── External object storage (Filebase S3 / Cloudflare R2) ──
+  storageKey        String? // object key in the bucket (null = never uploaded)
+  storageStatus     String    @default("none") // none | pending | uploading | uploaded | failed
+  storageUploadedAt DateTime?
+  storageError      String?
+
+  jobs       Job[]
+  candidates Candidate[]
+  clips      Clip[]
+}
+
+model Job {
+  id        String   @id @default(cuid())
+  videoId   String
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  // pipeline | youtube_download
+  kind      String   @default("pipeline")
+  // running | completed | failed | interrupted
+  status    String   @default("running")
+  stage     String   @default("queued")
+  progress  Int      @default(0)
+  message   String   @default("")
+  error     String?
+  stagesLog String   @default("[]") // JSON array of {stage, progress, message, ts}
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Candidate {
+  id             String   @id @default(cuid())
+  videoId        String
+  video          Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  startSec       Float
+  endSec         Float
+  framePath      String
+  heuristicScore Int      @default(0)
+  glmScore       Int?
+  glmReason      String?
+  finalScore     Float    @default(0)
+  selected       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  @@index([videoId])
+}
+
+model Clip {
+  id          String    @id @default(cuid())
+  videoId     String
+  video       Video     @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  startSec    Float
+  endSec      Float
+  path        String
+  thumbPath   String
+  title       String    @default("")
+  description String    @default("")
+  hashtags    String    @default("[]") // JSON string array
+  score       Float     @default(0)
+  // pending | approved | rejected
+  status      String    @default("pending")
+  youtubeId   String? // YouTube video id after publishing
+  publishedAt DateTime?
+  scheduledAt DateTime? // when set: publish automatically at this time (scheduler)
+  audience    String? // audience targeting pack: "international" | "arabic"
+  createdAt   DateTime  @default(now())
+
+  @@index([videoId])
+}
+
+model Setting {
+  key   String @id
+  value String
+}
+
+/**
+ * 💗 GTA VI ROMANCE — isolated module with its own clips + own channel
+ */
+model RomanceClip {
+  id          String    @id @default(cuid())
+  videoId     String
+  startSec    Float
+  endSec      Float
+  path        String
+  thumbPath   String
+  title       String    @default("")
+  description String    @default("")
+  hashtags    String    @default("[]") // JSON string array
+  score       Float     @default(0) // romance score 0-100
+  glmReason   String? // why the AI chose this moment
+  // pending | approved | rejected
+  status      String    @default("pending")
+  youtubeId   String?
+  publishedAt DateTime?
+  scheduledAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([videoId])
+}
+
+model RomanceRun {
+  id        String   @id @default(cuid())
+  sourceUrl String   @default("")
+  title     String   @default("")
+  channel   String   @default("")
+  // running | processing | completed | failed
+  status    String   @default("running")
+  stage     String   @default("search")
+  message   String   @default("")
+  videoId   String?
+  published Int      @default(0)
+  log       String   @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model TipsRun {
+  id        String   @id @default(cuid())
+  sourceUrl String   @default("")
+  title     String   @default("")
+  channel   String   @default("")
+  query     String   @default("") // which search query found it
+  // running | processing | completed | failed
+  status    String   @default("running")
+  stage     String   @default("search")
+  message   String   @default("")
+  videoId   String?
+  published Int      @default(0)
+  log       String   @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model TipsClip {
+  id          String    @id @default(cuid())
+  videoId     String
+  startSec    Float
+  endSec      Float
+  path        String
+  thumbPath   String
+  title       String    @default("")
+  description String    @default("")
+  hashtags    String    @default("[]") // JSON string array
+  score       Float     @default(0) // tips score 0-100
+  glmReason   String? // why the AI chose this moment
+  // pending | approved | rejected
+  status      String    @default("pending")
+  youtubeId   String?
+  publishedAt DateTime?
+  scheduledAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([videoId])
+}
+
+model WildRun {
+  id        String   @id @default(cuid())
+  sourceUrl String   @default("")
+  title     String   @default("")
+  channel   String   @default("")
+  query     String   @default("") // which search query found it
+  // running | processing | completed | failed
+  status    String   @default("running")
+  stage     String   @default("search")
+  message   String   @default("")
+  videoId   String?
+  published Int      @default(0)
+  log       String   @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model WildClip {
+  id          String    @id @default(cuid())
+  videoId     String
+  startSec    Float
+  endSec      Float
+  path        String
+  thumbPath   String
+  title       String    @default("")
+  description String    @default("")
+  hashtags    String    @default("[]") // JSON string array
+  score       Float     @default(0) // wild score 0-100
+  glmReason   String? // why the AI chose this moment
+  // pending | approved | rejected
+  status      String    @default("pending")
+  youtubeId   String?
+  publishedAt DateTime?
+  scheduledAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([videoId])
+}
+
+model HuntRun {
+  id          String   @id @default(cuid())
+  sourceUrl   String   @default("")
+  title       String   @default("")
+  channel     String   @default("")
+  views       Int      @default(0)
+  durationSec Float    @default(0)
+  // running (search/download) | processing (pipeline) | completed | failed
+  status      String   @default("running")
+  stage       String   @default("search") // search | download | pipeline | publish | done
+  message     String   @default("")
+  videoId     String?
+  approved    Int      @default(0) // shorts auto-approved
+  published   Int      @default(0) // shorts auto-published
+  log         String   @default("[]") // JSON array of {ts, msg}
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+/* ─── 📦 Telegram Cloud Storage (TCSE) — optional, on-demand module ───
+ * Videos are split into ≤19MB binary chunks, uploaded to a private
+ * Telegram chat via the storage bot, then the local copy can be freed.
+ * Restores reassemble the exact original bytes (SHA-256 verified).
+ */
+model TelegramClip {
+  id               String    @id @default(cuid())
+  clipKind         String    @default("main") // main | wild | romance | tips
+  clipId           String // the clip row id in its own table
+  originalFilename String
+  originalPath     String // last known local path (reference for restores)
+  sizeBytes        Int       @default(0)
+  sha256           String    @default("") // SHA-256 of the ORIGINAL file
+  totalChunks      Int       @default(0)
+  chunkSizeBytes   Int       @default(0)
+  // pending | uploading | stored | failed
+  status           String    @default("pending")
+  uploadedChunks   Int       @default(0)
+  error            String?
+  localDeleted     Boolean   @default(false) // original removed from disk after verified upload
+  restoredPath     String?   // path of the reassembled copy (publishing temp)
+  restoredAt       DateTime?
+  uploadedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  chunks           TelegramChunk[]
+
+  @@unique([clipKind, clipId])
+  @@index([status])
+}
+
+model TelegramChunk {
+  id           String      @id @default(cuid())
+  clipRowId    String
+  clipRow      TelegramClip @relation(fields: [clipRowId], references: [id], onDelete: Cascade)
+  index        Int // 1-based part number (part_001 …)
+  sizeBytes    Int         @default(0)
+  sha256       String      @default("") // integrity hash of THIS chunk
+  fileId       String?     // Telegram file_id once uploaded
+  fileUniqueId String?
+  messageId    Int?        // Telegram message id (needed for remote deletion/retention)
+  // pending | uploading | uploaded | failed
+  status       String      @default("pending")
+  attempts     Int         @default(0)
+  error        String?
+  uploadedAt   DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@unique([clipRowId, index])
+  @@index([status])
+}
+
+model TelegramLog {
+  id        String   @id @default(cuid())
+  clipRef   String   @default("") // "main:clipId" style reference
+  level     String   @default("info") // info | ok | warn | err
+  message   String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+/* ─── Multi-Channel MCP SaaS (Isolated from Main Channel) ────────────────
+ * Paying clients get strictly isolated TenantChannel + TenantClip records,
+ * SHA-256-hashed API keys, single-use OAuth invite links, AES-256-GCM
+ * encrypted YouTube tokens, quotas, expiry dates, and full audit logging.
+ * Main channel (Video/Clip) and legacy modules remain 100% untouched.
+ */
+model TenantChannel {
+  id                   String    @id @default(cuid())
+  name                 String
+  clientEmail          String    @default("")
+  notes                String    @default("")
+  // read | schedule | publish
+  tier                 String    @default("read")
+  // active | suspended | expired
+  status               String    @default("active")
+  // Quota limits
+  dailyPublishLimit    Int       @default(3)
+  monthlyPublishLimit  Int       @default(60)
+  rateLimitPerMin      Int       @default(30)
+  // Live usage counters
+  publishedToday       Int       @default(0)
+  publishedMonth       Int       @default(0)
+  lastDayKey           String    @default("") // YYYY-MM-DD (UTC)
+  lastMonthKey         String    @default("") // YYYY-MM (UTC)
+  // Subscription expiry (null = no expiry)
+  expiresAt            DateTime?
+  // Connected YouTube channel (OAuth tokens stored AES-256-GCM encrypted)
+  ytChannelId          String    @default("")
+  ytChannelTitle       String    @default("")
+  ytPrivacy            String    @default("public") // public | unlisted | private
+  ytAccessTokenEnc     String    @default("")
+  ytRefreshTokenEnc    String    @default("")
+  ytTokenExpiresAt     DateTime?
+  ytConnectedAt        DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  apiKeys      TenantApiKey[]
+  invites      OAuthInvite[]
+  clips        TenantClip[]
+
+  @@index([status])
+  @@index([tier])
+}
+
+model TenantApiKey {
+  id             String        @id @default(cuid())
+  tenantId       String
+  tenant         TenantChannel @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  label          String        @default("Default Key")
+  keyPrefix      String        @default("gta_cli_")
+  keyHash        String        @unique // SHA-256 hex digest only — plaintext never stored
+  keyLast4       String
+  // Inherited/capped scope: read | schedule | publish
+  scope          String        @default("read")
+  revoked        Boolean       @default(false)
+  expiresAt      DateTime?
+  requestCount   Int           @default(0)
+  lastUsedAt     DateTime?
+  lastIp         String        @default("")
+  createdAt      DateTime      @default(now())
+
+  @@index([tenantId])
+  @@index([revoked])
+}
+
+model OAuthInvite {
+  id           String        @id @default(cuid())
+  tenantId     String
+  tenant       TenantChannel @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tokenHash    String        @unique // SHA-256 hex digest of single-use invite token
+  stateNonce   String        @default("") // single-use nonce bound to Google OAuth state
+  expiresAt    DateTime
+  usedAt       DateTime?
+  revoked      Boolean       @default(false)
+  createdAt    DateTime      @default(now())
+
+  @@index([tenantId])
+  @@index([expiresAt])
+}
+
+model TenantClip {
+  id          String        @id @default(cuid())
+  tenantId    String
+  tenant      TenantChannel @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  title       String        @default("")
+  description String        @default("")
+  hashtags    String        @default("[]") // JSON string array
+  sourceUrl   String        @default("")
+  storagePath String        @default("") // optional server-side media path
+  // pending | approved | rejected
+  status      String        @default("pending")
+  scheduledAt DateTime?
+  youtubeId   String?
+  publishedAt DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([tenantId])
+  @@index([status])
+  @@index([scheduledAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorType  String   // admin | client | oauth | system
+  actorId    String   @default("")
+  tenantId   String?
+  action     String   // e.g. admin.login, key.create, oauth.connect, clip.publish, rate.limit
+  target     String   @default("")
+  outcome    String   @default("ok") // ok | denied | error
+  ip         String   @default("")
+  detail     String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([tenantId])
+  @@index([action])
+}
+
+model AdminAuth {
+  id           String   @id @default("primary")
+  passwordHash String   // scrypt hash
+  passwordSalt String   // random 16-byte salt hex
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
